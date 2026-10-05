@@ -3,7 +3,6 @@
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Default [FirebaseOptions] for use with your Firebase apps.
 ///
@@ -41,8 +40,8 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static final FirebaseOptions web = FirebaseOptions(
-    apiKey: dotenv.get('FIREBASE_WEB_API_KEY'),
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyD9HLw50B2lNDXrVGfXNy5_z3K243T0Dn8',
     appId: '1:50319752694:web:411372af70fa7070121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
@@ -52,39 +51,39 @@ class DefaultFirebaseOptions {
     measurementId: 'G-RRBDN8Y9SD',
   );
 
-  static final FirebaseOptions android = FirebaseOptions(
-    apiKey: dotenv.get('FIREBASE_ANDROID_API_KEY'),
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyDEO_SjoxOsUjGasUp5O2oRGXxyTR5HEgU',
     appId: '1:50319752694:android:a6b7a1c249cabaf8121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
     storageBucket: 'elmasroof-5c89a.firebasestorage.app',
   );
-
-  static final FirebaseOptions ios = FirebaseOptions(
-    apiKey: dotenv.get('FIREBASE_IOS_API_KEY'),
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyCwJ7VB3AfWZ5yaXatNTJBGAXAjx7Pt4Qc',
     appId: '1:50319752694:ios:3db08027469323c1121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
     storageBucket: 'elmasroof-5c89a.firebasestorage.app',
+    androidClientId: '50319752694-d5tamadgqvc7lfrsu1qmbogme4b2bg2e.apps.googleusercontent.com',
     iosClientId: '50319752694-j6j61b4qessls7vbf1njtct4etqa88u9.apps.googleusercontent.com',
     iosBundleId: 'com.helloworld.elmasroof.elmasroof',
   );
-
-  static final FirebaseOptions macos = FirebaseOptions(
-    apiKey: dotenv.get('FIREBASE_MACOS_API_KEY'),
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: 'AIzaSyCwJ7VB3AfWZ5yaXatNTJBGAXAjx7Pt4Qc',
     appId: '1:50319752694:ios:3db08027469323c1121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
     storageBucket: 'elmasroof-5c89a.firebasestorage.app',
+    androidClientId: '50319752694-d5tamadgqvc7lfrsu1qmbogme4b2bg2e.apps.googleusercontent.com',
     iosClientId: '50319752694-j6j61b4qessls7vbf1njtct4etqa88u9.apps.googleusercontent.com',
     iosBundleId: 'com.helloworld.elmasroof.elmasroof',
   );
 
-  static final FirebaseOptions windows = FirebaseOptions(
-    apiKey: dotenv.get('FIREBASE_WINDOWS_API_KEY'),
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyD9HLw50B2lNDXrVGfXNy5_z3K243T0Dn8',
     appId: '1:50319752694:web:c414e81ceca743d3121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',

@@ -43,10 +43,10 @@ class FirebaseHandler {
     }
     try {
       final doc = await _root.doc(uid).get();
-      final childrenCollection = await _root.doc(uid).collection('children').get();
 
       if (doc.exists) {
         final data = doc.data()!;
+        final childrenCollection = await _root.doc(uid).collection('children').get();
         await getRewards(uid);
         return UserModel(
           uid: uid,
