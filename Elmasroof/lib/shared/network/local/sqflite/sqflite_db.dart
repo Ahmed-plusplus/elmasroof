@@ -8,6 +8,7 @@ import 'package:path/path.dart';
 class SqfliteDB {
   static late Database _database;
   static const String _DATABAS_NAME = 'Elmasroof.db';
+  static const int _incrementRewardWindowDays = 30;
 
   static Future<Database> createDB() async => _database = await openDatabase(
       join(await getDatabasesPath(), _DATABAS_NAME),
@@ -47,6 +48,72 @@ class SqfliteDB {
 
   Future<List<Map<String, dynamic>>> getData(String query, List<Object?> args) async {
     return await _database.rawQuery(query, args);
+  }
+
+  static (int, int)? getIncrementRewardWindowFromDateMilliseconds(
+    List<int> transactionDateMilliseconds,
+    int todayDateMilliseconds,
+  ) {
+    final dateMilliseconds = transactionDateMilliseconds.toSet().toList()
+      ..sort((first, second) => second.compareTo(first));
+
+    if (dateMilliseconds.length < _incrementRewardWindowDays ||
+        dateMilliseconds.first != todayDateMilliseconds) {
+      return null;
+    }
+
+    final recentDates = dateMilliseconds.take(_incrementRewardWindowDays).toList();
+    final millisecondsPerDay = const Duration(days: 1).inMilliseconds;
+    for (var index = 1; index < recentDates.length; index++) {
+      if (recentDates[index - 1] - recentDates[index] != millisecondsPerDay) {
+        return null;
+      }
+    }
+
+    return (
+      recentDates.last,
+      recentDates.first + millisecondsPerDay,
+    );
+  }
+
+  Future<(int, int)?> getDailyIncrementRewardWindow(
+    String name,
+    Currency currency,
+    int todayMilliseconds,
+  ) async {
+    final today = DateTime.fromMillisecondsSinceEpoch(todayMilliseconds);
+    final todayDateMilliseconds =
+        DateTime.utc(today.year, today.month, today.day).millisecondsSinceEpoch;
+    final firstEligibleDate = DateTime(
+      today.year,
+      today.month,
+      today.day - _incrementRewardWindowDays + 1,
+    );
+    final rows = await getData(
+      'SELECT CAST(strftime(\'%s\', strftime(\'%Y-%m-%d\', '
+      '${TransactionConstants.DATE_ATTR} / 1000, \'unixepoch\', \'localtime\')) '
+      'AS INTEGER) * 1000 AS local_date_milliseconds '
+      'FROM ${TransactionConstants.TRANSACTION_TABLE} '
+      'WHERE ${TransactionConstants.NAME_ATTR} = ? AND '
+      '${TransactionConstants.CURRENCY_ATTR} = ? AND '
+      '${TransactionConstants.TYPE_ATTR} = ? AND '
+      '${TransactionConstants.DATE_ATTR} >= ? '
+      'GROUP BY local_date_milliseconds '
+      'ORDER BY local_date_milliseconds DESC LIMIT $_incrementRewardWindowDays',
+      [
+        name,
+        currency.name,
+        TransactionType.dailyTransaction.index,
+        firstEligibleDate.millisecondsSinceEpoch,
+      ],
+    );
+    final transactionDateMilliseconds = rows
+        .map((row) => (row['local_date_milliseconds'] as num).toInt())
+        .toList();
+    return getIncrementRewardWindowFromDateMilliseconds(
+      transactionDateMilliseconds,
+      todayDateMilliseconds,
+    );
   }
 
   Future<ChildExpensesChangingModel> insertChildData(ChildExpensesChangingModel child, TransactionType type) async {
@@ -92,15 +159,22 @@ class SqfliteDB {
         .toList();
   }
 
-  Future<double> getCustomTransactionValue(String name, DateTime from, Currency curr, bool increaseOnly) async{
+  Future<double> getCustomTransactionValue(
+    String name,
+    int fromDateMilliseconds,
+    int toExclusiveDateMilliseconds,
+    Currency curr,
+    bool increaseOnly,
+  ) async {
     var result = await getData(
       'SELECT SUM(${TransactionConstants.AMOUNT_ATTR}) FROM "${TransactionConstants.TRANSACTION_TABLE}" WHERE '
-        '${TransactionConstants.DATE_ATTR} >= ? AND '
+        'CAST(strftime(\'%s\', strftime(\'%Y-%m-%d\', ${TransactionConstants.DATE_ATTR} / 1000, \'unixepoch\', \'localtime\')) AS INTEGER) * 1000 >= ? AND '
+        'CAST(strftime(\'%s\', strftime(\'%Y-%m-%d\', ${TransactionConstants.DATE_ATTR} / 1000, \'unixepoch\', \'localtime\')) AS INTEGER) * 1000 < ? AND '
         '${TransactionConstants.CURRENCY_ATTR} == ? AND '
         '${TransactionConstants.NAME_ATTR} == ? AND '
         '${(increaseOnly) ? '${TransactionConstants.AMOUNT_ATTR} > 0 AND ' : ''}'
         '${TransactionConstants.TYPE_ATTR} == ${TransactionType.customTransaction.index}',
-      [from.millisecondsSinceEpoch, curr.name, name]
+      [fromDateMilliseconds, toExclusiveDateMilliseconds, curr.name, name]
     );
     return result[0]['SUM(${TransactionConstants.AMOUNT_ATTR})'] ?? 0.0;
   }

@@ -408,13 +408,32 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   Future<void> _handleReward(ChildModel child, Currency curr) async{
-    if((child.increment[curr] ?? 0) > 0) {
+    if((child.increment[curr] ?? 0) > 0 && child.punishmentUntil == null) {
       SqfliteDB db = SqfliteDB();
       DateTime today = DateTime.now().dateOnly();
-      double trans = await db.getCustomTransactionValue(child.name, today.subtract(Duration(days: 30)), curr, false);
-      _setReward1(child, curr, trans);
-      double increaseTrans = await db.getCustomTransactionValue(child.name, today.subtract(Duration(days: 30)), curr, true);
-      _setReward2(child, curr, increaseTrans);
+      final rewardWindow = await db.getDailyIncrementRewardWindow(
+        child.name,
+        curr,
+        today.millisecondsSinceEpoch,
+      );
+      if (rewardWindow != null) {
+        final trans = await db.getCustomTransactionValue(
+          child.name,
+          rewardWindow.$1,
+          rewardWindow.$2,
+          curr,
+          false,
+        );
+        _setReward1(child, curr, trans);
+        final increaseTrans = await db.getCustomTransactionValue(
+          child.name,
+          rewardWindow.$1,
+          rewardWindow.$2,
+          curr,
+          true,
+        );
+        _setReward2(child, curr, increaseTrans);
+      }
     }
     _setReward3(child, curr);
 

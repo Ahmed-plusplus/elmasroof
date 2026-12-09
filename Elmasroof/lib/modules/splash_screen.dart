@@ -109,6 +109,10 @@ class _SplashScreenState extends State<SplashScreen> {
       for(var curr in Currency.values) {
         await _handleIncrement(child!, curr, days, today, db);
       }
+      if (child!.punishmentUntil != null &&
+          today.isAfter(child.punishmentUntil!)) {
+        child.punishmentUntil = null;
+      }
       hiveStorage.put(el, child!);
       FirebaseHandler.instance.updateChild(SharedManager.getData(key: SharedManager.USER_ID) ?? '', child);
     }
@@ -217,18 +221,36 @@ class _SplashScreenState extends State<SplashScreen> {
         if((child.increment[curr] ?? 0) > 0) {
           await _storeIncrements(db, child, curr, today, today.difference(child.punishmentUntil!).inDays); // number of days after punish
         }
-        child.punishmentUntil = null;
       }
     } else {
       if((child.increment[curr] ?? 0) > 0) {
         await _storeIncrements(db, child, curr, today, days);
       }
     }
-    if((child.increment[curr] ?? 0) > 0) {
-      double trans = await db.getCustomTransactionValue(child.name, today.subtract(Duration(days: 30)), curr, false);
-      _setReward1(child, curr, trans);
-      double increaseTrans = await db.getCustomTransactionValue(child.name, today.subtract(Duration(days: 30)), curr, true);
-      _setReward2(child, curr, increaseTrans);
+    if((child.increment[curr] ?? 0) > 0 && child.punishmentUntil == null) {
+      final rewardWindow = await db.getDailyIncrementRewardWindow(
+        child.name,
+        curr,
+        today.millisecondsSinceEpoch,
+      );
+      if (rewardWindow != null) {
+        final trans = await db.getCustomTransactionValue(
+          child.name,
+          rewardWindow.$1,
+          rewardWindow.$2,
+          curr,
+          false,
+        );
+        _setReward1(child, curr, trans);
+        final increaseTrans = await db.getCustomTransactionValue(
+          child.name,
+          rewardWindow.$1,
+          rewardWindow.$2,
+          curr,
+          true,
+        );
+        _setReward2(child, curr, increaseTrans);
+      }
     }
     _setReward3(child, curr);
   }
