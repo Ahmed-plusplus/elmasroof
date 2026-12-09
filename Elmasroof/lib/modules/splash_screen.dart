@@ -76,12 +76,19 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _handleIncrementalExpenses() async{
     var currentDate = DateTime.now().dateOnly();
     var lastDateAsString = SharedManager.getData(key: SharedManager.LAST_DATE) as String?;
+    var user = await FirebaseHandler.instance.getUser(SharedManager.getData(key: SharedManager.USER_ID) ?? '');
     if(lastDateAsString == null) {
       lastDateAsString = currentDate.toIso8601String();
       SharedManager.putData(
           key: SharedManager.LAST_DATE, value: lastDateAsString);
     }
     var lastDate = DateTime.parse(lastDateAsString);
+    var lastUpdate = user?.lastUpdate;
+    if(lastUpdate != null && lastDate.isBefore(lastUpdate)) {
+      lastDate = lastUpdate;
+      var storage = HiveStorage();
+      storage.removeAll().then((_) => user?.children.forEach((child) => storage.put(child.name, child)));
+    }
     if(!lastDate.isAtSameMomentAs(currentDate)) {
       int numberOfDays = currentDate.difference(lastDate).inDays;
       await _increaseExpenses(today: currentDate,days: numberOfDays);

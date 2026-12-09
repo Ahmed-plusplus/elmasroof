@@ -89,11 +89,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.helloworld.elmasroof" "\0"
+            VALUE "CompanyName", "com.fallincode.elmasroof" "\0"
             VALUE "FileDescription", "elmasroof" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "elmasroof" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2024 com.helloworld.elmasroof. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2024 com.fallincode.elmasroof. All rights reserved." "\0"
             VALUE "OriginalFilename", "elmasroof.exe" "\0"
             VALUE "ProductName", "elmasroof" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

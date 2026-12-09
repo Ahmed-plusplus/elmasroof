@@ -9,6 +9,7 @@ import 'package:elmasroof/layouts/alerts/select_children_alert.dart';
 import 'package:elmasroof/layouts/alerts/success_dialog.dart';
 import 'package:elmasroof/layouts/alerts/unlink_children_alert.dart';
 import 'package:elmasroof/models/child_model.dart';
+import 'package:elmasroof/models/setting_sync_operation.dart';
 import 'package:elmasroof/models/user_model.dart';
 import 'package:elmasroof/modules/about_screen.dart';
 import 'package:elmasroof/modules/forget_password_screen.dart';
@@ -39,13 +40,12 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-
   List<Widget> items = [];
   late AuthCubit _authCubit;
-  final ValueNotifier<bool> _isBiometricEnabled =
-    ValueNotifier(SharedManager.getData(key: SharedManager.LOGIN_BIOMETRIC) ?? false);
+  final ValueNotifier<bool> _isBiometricEnabled = ValueNotifier(
+      SharedManager.getData(key: SharedManager.LOGIN_BIOMETRIC) ?? false);
   ValueNotifier<String> clientId =
-    ValueNotifier(SharedManager.getData(key: SharedManager.USER_ID) ?? '');
+      ValueNotifier(SharedManager.getData(key: SharedManager.USER_ID) ?? '');
   final FirebaseAuth _firebaseAuth = FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
   InterstitialAdScreen interstitialAdScreen = InterstitialAdScreen();
@@ -57,15 +57,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
 
     _authCubit = AuthCubit.get(context);
-    bool isThereChildLinked = _hiveStorage.getAll()?.any((child) => child.otherParentId != null) ?? false;
-    bool isThereChildUnlinked = _hiveStorage.getAll()?.any((child) => child.otherParentId == null) ?? false;
+    bool isThereChildLinked =
+        _hiveStorage.getAll()?.any((child) => child.otherParentId != null) ??
+            false;
+    bool isThereChildUnlinked =
+        _hiveStorage.getAll()?.any((child) => child.otherParentId == null) ??
+            false;
     linkNotifier = ValueNotifier((isThereChildLinked, isThereChildUnlinked));
 
     items = [
-      _changeRewardsValue(),
+      // _changeRewardsValue(),
       _changePassword(),
-      if(BiometricAvailability.instance.isSupported)
-        _activateBiometerAuth(),
+      if (BiometricAvailability.instance.isSupported) _activateBiometerAuth(),
       _linkApp(),
       _aboutApp()
     ];
@@ -102,38 +105,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             Expanded(
               child: ValueListenableBuilder(
-                valueListenable: clientId,
-                builder: (context, value, child) {
-                  if(value.isEmpty) return SizedBox();
-                  return SizedBox(
-                    width: 150,
-                    height: 150,
-                    child: PrettyQrView.data(
-                      data: jsonEncode({
-                        'type': 'link_parent_qr',
-                        'app': 'Elmasroof',
-                        'data': clientId.value,
-                      }),
-                      decoration: PrettyQrDecoration(
-                        shape: const PrettyQrSmoothSymbol(
-                          color: Colors.lightBlue,
-                        ),
-                        image: PrettyQrDecorationImage(
-                          image: SvgImageProvider(
-                            ConstAssetImages.expenses.path,
+                  valueListenable: clientId,
+                  builder: (context, value, child) {
+                    if (value.isEmpty) return SizedBox();
+                    return SizedBox(
+                      width: 150,
+                      height: 150,
+                      child: PrettyQrView.data(
+                          data: jsonEncode({
+                            'type': 'link_parent_qr',
+                            'app': 'Elmasroof',
+                            'data': clientId.value,
+                          }),
+                          decoration: PrettyQrDecoration(
+                            shape: const PrettyQrSmoothSymbol(
+                              color: Colors.lightBlue,
+                            ),
+                            image: PrettyQrDecorationImage(
+                              image: SvgImageProvider(
+                                ConstAssetImages.expenses.path,
+                              ),
+                            ),
+                            background: Colors.transparent,
+                            quietZone: PrettyQrQuietZone.zero,
                           ),
-                        ),
-                        background: Colors.transparent,
-                        quietZone: PrettyQrQuietZone.zero,
-                      ),
-                      errorCorrectLevel: QrErrorCorrectLevel.H
-                    ),
-                  );
-                }
-              ),
+                          errorCorrectLevel: QrErrorCorrectLevel.H),
+                    );
+                  }),
             ),
             Text('Version ${AppDeviceInfo.versionName}'),
-            SizedBox(height: 8,),
+            SizedBox(
+              height: 8,
+            ),
           ],
         ),
       ),
@@ -141,111 +144,157 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _changeRewardsValue() => GestureDetector(
-    onTap: () => (((SharedManager.getData(key: SharedManager.PARENT_TYPE) ?? 0) == 0)
-        || (widget.homeCubit.hiveStorage.getAll()?.every((child) => child.otherParentId == null) ?? true))
-        ? Navigator.of(context).push(
-      MaterialPageRoute(
-          builder: (BuildContext context) =>
-              RewardsScreen(callback: (context) => Navigator.of(context).pop())
-      ),
-    ) : showFailedDialog(context: context, message: 'حساب الأب هو المسؤول عن قيم الجوائز'),
-    child: Row(
-      children: [
-        Icon(Icons.workspace_premium_outlined, color: Colors.grey,),
-        SizedBox(width: 8,),
-        Text('تعديل قيم الجوائز', style: TextStyle(fontSize: 28),),
-      ],
-    ),
-  );
-
-  Widget _changePassword()  => GestureDetector(
-    onTap: () async {
-      if(SharedManager.getData(key: SharedManager.LOGIN_BIOMETRIC) ?? false) {
-        if(await _authCubit.authenticateWithBiometrics()){
-          Navigator.of(context).push(
-            MaterialPageRoute(
-                builder: (BuildContext context) => ForgetPasswordScreen()
+        onTap: () => (((SharedManager.getData(key: SharedManager.PARENT_TYPE) ??
+                        0) ==
+                    0) ||
+                (widget.homeCubit.hiveStorage
+                        .getAll()
+                        ?.every((child) => child.otherParentId == null) ??
+                    true))
+            ? Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (BuildContext context) => RewardsScreen(
+                        callback: (context) => Navigator.of(context).pop())),
+              )
+            : showFailedDialog(
+                context: context,
+                message: 'حساب الأب هو المسؤول عن قيم الجوائز'),
+        child: Row(
+          children: [
+            Icon(
+              Icons.workspace_premium_outlined,
+              color: Colors.grey,
             ),
-          );
-        }
-      } else {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-              builder: (BuildContext context) => ForgetPasswordScreen()
-          ),
-        );
-      }
-    },
-    child: Row(
-      children: [
-        Icon(Icons.vpn_key, color: Colors.grey,),
-        SizedBox(width: 8,),
-        Text('تغيير كلمة المرور', style: TextStyle(fontSize: 28),),
-      ],
-    ),
-  );
+            SizedBox(
+              width: 8,
+            ),
+            Text(
+              'تعديل قيم الجوائز',
+              style: TextStyle(fontSize: 28),
+            ),
+          ],
+        ),
+      );
+
+  Widget _changePassword() => GestureDetector(
+        onTap: () async {
+          if (SharedManager.getData(key: SharedManager.LOGIN_BIOMETRIC) ??
+              false) {
+            if (await _authCubit.authenticateWithBiometrics()) {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (BuildContext context) => ForgetPasswordScreen()),
+              );
+            }
+          } else {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                  builder: (BuildContext context) => ForgetPasswordScreen()),
+            );
+          }
+        },
+        child: Row(
+          children: [
+            Icon(
+              Icons.vpn_key,
+              color: Colors.grey,
+            ),
+            SizedBox(
+              width: 8,
+            ),
+            Text(
+              'تغيير كلمة المرور',
+              style: TextStyle(fontSize: 28),
+            ),
+          ],
+        ),
+      );
 
   Widget _activateBiometerAuth() => Row(
-    children: [
-      Icon(Icons.fingerprint, color: Colors.grey,),
-      SizedBox(width: 8,),
-      Text('تفعيل البصمة', style: TextStyle(fontSize: 26),),
-      Spacer(),
-      ValueListenableBuilder(
-        valueListenable: _isBiometricEnabled,
-        builder: (context, value, child) {
-          return Switch(
-            value: value,
-            activeTrackColor: Colors.lightBlue,
-            onChanged: (val) async {
-              print(val);
-              if(val){
-                if(await _authCubit.authenticateWithBiometrics()){
-                  SharedManager.putData(key: SharedManager.LOGIN_BIOMETRIC, value: true);
-                  _isBiometricEnabled.value = true;
-                }
-              } else {
-                SharedManager.putData(key: SharedManager.LOGIN_BIOMETRIC, value: false);
-                _isBiometricEnabled.value = false;
-              }
-            }
-          );
-        }
-      ),
-      Spacer(),
-      Spacer(),
-      Spacer(),
-      Spacer(),
-    ],
-  );
+        children: [
+          Icon(
+            Icons.fingerprint,
+            color: Colors.grey,
+          ),
+          SizedBox(
+            width: 8,
+          ),
+          Text(
+            'تفعيل البصمة',
+            style: TextStyle(fontSize: 26),
+          ),
+          Spacer(),
+          ValueListenableBuilder(
+              valueListenable: _isBiometricEnabled,
+              builder: (context, value, child) {
+                return Switch(
+                    value: value,
+                    activeTrackColor: Colors.lightBlue,
+                    onChanged: (val) async {
+                      print(val);
+                      if (val) {
+                        if (await _authCubit.authenticateWithBiometrics()) {
+                          SharedManager.putData(
+                              key: SharedManager.LOGIN_BIOMETRIC, value: true);
+                          _isBiometricEnabled.value = true;
+                        }
+                      } else {
+                        SharedManager.putData(
+                            key: SharedManager.LOGIN_BIOMETRIC, value: false);
+                        _isBiometricEnabled.value = false;
+                      }
+                    });
+              }),
+          Spacer(),
+          Spacer(),
+          Spacer(),
+          Spacer(),
+        ],
+      );
 
   Widget _aboutApp() => GestureDetector(
-    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (context) => AboutScreen())),
-    child: Row(
-      children: [
-        Icon(Icons.info, color: Colors.grey,),
-        SizedBox(width: 8,),
-        Text('عن التطبيق', style: TextStyle(fontSize: 28),),
-      ],
-    ),
-  );
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (context) => AboutScreen())),
+        child: Row(
+          children: [
+            Icon(
+              Icons.info,
+              color: Colors.grey,
+            ),
+            SizedBox(
+              width: 8,
+            ),
+            Text(
+              'عن التطبيق',
+              style: TextStyle(fontSize: 28),
+            ),
+          ],
+        ),
+      );
 
   Widget _linkAppWithGmail() => GestureDetector(
-    onTap: () => loginWithGoogle(),
-    child: Row(
-      children: [
-        Icon(Icons.link, color: Colors.grey,),
-        SizedBox(width: 8,),
-        Text('ربط التطبيق بحساب جوجل', style: TextStyle(fontSize: 28),),
-      ],
-    ),
-  );
+        onTap: () => loginWithGoogle(),
+        child: Row(
+          children: [
+            Icon(
+              Icons.link,
+              color: Colors.grey,
+            ),
+            SizedBox(
+              width: 8,
+            ),
+            Text(
+              'ربط التطبيق بحساب جوجل',
+              style: TextStyle(fontSize: 28),
+            ),
+          ],
+        ),
+      );
 
   void loginWithGoogle() async {
     UserCredential? userCredential = await signInWithGoogle();
     if (userCredential != null) {
-
-      if(userCredential.additionalUserInfo?.isNewUser ?? false) {
+      if (userCredential.additionalUserInfo?.isNewUser ?? false) {
         // First time sign-in
         showSuccessDialog(context: context, message: 'تم التسجيل بنجاح');
         await _setClientIdValue(userCredential.user?.uid ?? '');
@@ -253,12 +302,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         await FirebaseHandler.instance.addNewUser(
           UserModel(
             uid: userCredential.user?.uid ?? '',
-            parentType: SharedManager.getData(key: SharedManager.PARENT_TYPE) ?? 0,
+            parentType:
+                SharedManager.getData(key: SharedManager.PARENT_TYPE) ?? 0,
             lastUpdate: DateTime.now(),
             children: _hiveStorage.getAll() ?? [],
           ),
         );
-        FirebaseHandler.instance.listenToChildChanges(widget.homeCubit, SharedManager.getData(key: SharedManager.USER_ID) ?? '');
+        FirebaseHandler.instance.listenToChildChanges(widget.homeCubit,
+            SharedManager.getData(key: SharedManager.USER_ID) ?? '');
       } else {
         await _setClientIdValue(userCredential.user?.uid ?? '');
         // Subsequent sign-in
@@ -266,25 +317,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
           context: context,
           onPreviousChoose: () {
             /*get all data from firebase then clear and write it to local storage*/
-            widget.homeCubit.getAllDataFromFirebase(userCredential.user?.uid ?? '');
+            widget.homeCubit
+                .getAllDataFromFirebase(userCredential.user?.uid ?? '', 
+                () => linkNotifier.value = (
+                            _hiveStorage.getAll()?.any(
+                                    (child) => child.otherParentId != null) ??
+                                false,
+                            _hiveStorage.getAll()?.any(
+                                    (child) => child.otherParentId == null) ??
+                                false
+                          ));
           },
           onCurrentChoose: () {
             /*clear firebase data then sync local storage with firebase*/
-            FirebaseHandler.instance.removeAllData(userCredential.user?.uid ?? '')
-            .then((value) {
-              FirebaseHandler.instance.addNewUser(
+            FirebaseHandler.instance
+                .removeAllData(userCredential.user?.uid ?? '')
+                .then((value) {
+              FirebaseHandler.instance
+                  .addNewUser(
                 UserModel(
                   uid: userCredential.user?.uid ?? '',
-                  parentType: SharedManager.getData(key: SharedManager.PARENT_TYPE) ?? 0,
+                  parentType:
+                      SharedManager.getData(key: SharedManager.PARENT_TYPE) ??
+                          0,
                   lastUpdate: DateTime.now(),
                   children: _hiveStorage.getAll() ?? [],
                 ),
-              ).then((value) {
+              )
+                  .then((value) {
                 print('Data synced with Firebase');
-                FirebaseHandler.instance.listenToChildChanges(widget.homeCubit, SharedManager.getData(key: SharedManager.USER_ID) ?? '');
-              }).catchError((e) => print('Error syncing data with Firebase: $e'));
-            })
-            .catchError((e) => print('Error removing data from Firebase: $e'));
+                FirebaseHandler.instance.listenToChildChanges(widget.homeCubit,
+                    SharedManager.getData(key: SharedManager.USER_ID) ?? '');
+              }).catchError(
+                      (e) => print('Error syncing data with Firebase: $e'));
+            }).catchError(
+                    (e) => print('Error removing data from Firebase: $e'));
           },
           adScreen: interstitialAdScreen,
         );
@@ -300,12 +367,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await _googleSignIn.initialize();
 
       // Show Google account selection
-      final GoogleSignInAccount googleUser =
-      await _googleSignIn.authenticate();
+      final GoogleSignInAccount googleUser = await _googleSignIn.authenticate();
 
       // Get authentication information
-      final GoogleSignInAuthentication googleAuth =
-          googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      debugPrint('ID Token exists: ${googleAuth.idToken != null}');
 
       // Create Firebase credential
       final credential = GoogleAuthProvider.credential(
@@ -314,7 +380,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       // Sign in to Firebase
       return await _firebaseAuth.signInWithCredential(credential);
-
     } on GoogleSignInException catch (e) {
       print('Google Sign-In error: $e');
       return null;
@@ -325,131 +390,285 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _linkApp() => ValueListenableBuilder(
-    valueListenable: clientId,
-    builder: (context, value, child){
-      return value.isEmpty ? _linkAppWithGmail()
-          : ValueListenableBuilder(
-            valueListenable: linkNotifier,
-            builder: (context, value, child) {
-              return (value.$1 && value.$2) ? ListView.separated(
-              itemBuilder: (context, index) => index == 0 ? _linkAppWithOtherParent() : _unlinkAppWithOtherParent(),
-              separatorBuilder: (context, index) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 8.0),
-                child: Container(height: 1, color: Colors.grey,),
-              ),
-              itemCount: 2,
-              shrinkWrap: true,
-            ) : (value.$1) ? _unlinkAppWithOtherParent()
-                  : _linkAppWithOtherParent();
-            }
-          );
-    },
-  );
+        valueListenable: clientId,
+        builder: (context, value, child) {
+          return value.isEmpty
+              ? _linkAppWithGmail()
+              : ValueListenableBuilder(
+                  valueListenable: linkNotifier,
+                  builder: (context, value, child) {
+                    return (value.$1 && value.$2)
+                        ? ListView.separated(
+                            itemBuilder: (context, index) {
+                              if (index == 0) return _linkAppWithOtherParent();
+                              if (index == 1) {
+                                return _unlinkAppWithOtherParent();
+                              }
+                              return _scanChildSettingSync();
+                            },
+                            separatorBuilder: (context, index) => Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 32.0, vertical: 8.0),
+                              child: Container(
+                                height: 1,
+                                color: Colors.grey,
+                              ),
+                            ),
+                            itemCount: 3,
+                            shrinkWrap: true,
+                          )
+                        : (value.$1)
+                            ? ListView.separated(
+                                itemBuilder: (context, index) => index == 0
+                                    ? _unlinkAppWithOtherParent()
+                                    : _scanChildSettingSync(),
+                                separatorBuilder: (context, index) => Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 32.0, vertical: 8.0),
+                                  child: Container(
+                                    height: 1,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                                itemCount: 2,
+                                shrinkWrap: true,
+                              )
+                            : _linkAppWithOtherParent();
+                  });
+        },
+      );
 
   Widget _linkAppWithOtherParent() => GestureDetector(
-    onTap: () => handleLinkParents(),
-    child: Row(
-      children: [
-        Icon(Icons.link, color: Colors.grey,),
-        SizedBox(width: 8,),
-        Text('ربط الأطفال بحساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}', style: TextStyle(fontSize: 28),),
-      ],
-    ),
-  );
+        onTap: () => handleLinkParents(),
+        child: Row(
+          children: [
+            Icon(
+              Icons.link,
+              color: Colors.grey,
+            ),
+            SizedBox(
+              width: 8,
+            ),
+            Text(
+              'ربط الأطفال بحساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}',
+              style: TextStyle(fontSize: 28),
+            ),
+          ],
+        ),
+      );
+
+  Widget _scanChildSettingSync() => GestureDetector(
+        onTap: () => handleChildSettingSync(),
+        child: Row(
+          children: [
+            Icon(Icons.sync, color: Colors.grey),
+            SizedBox(width: 8),
+            Text('تأكيد عملية', style: TextStyle(fontSize: 28)),
+          ],
+        ),
+      );
 
   Widget _unlinkAppWithOtherParent() => GestureDetector(
-    onTap: () => handleUnlinkParents(),
-    child: Row(
-      children: [
-        Icon(Icons.link_off, color: Colors.grey,),
-        SizedBox(width: 8,),
-        Text('فك الإرتباط بحساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}', style: TextStyle(fontSize: 28),),
-      ],
-    ),
-  );
+        onTap: () => handleUnlinkParents(),
+        child: Row(
+          children: [
+            Icon(
+              Icons.link_off,
+              color: Colors.grey,
+            ),
+            SizedBox(
+              width: 8,
+            ),
+            Text(
+              'فك الإرتباط بحساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}',
+              style: TextStyle(fontSize: 28),
+            ),
+          ],
+        ),
+      );
 
-  Future<void> _setClientIdValue(String uid) async{
+  Future<void> _setClientIdValue(String uid) async {
     clientId.value = uid;
     await SharedManager.putData(key: SharedManager.USER_ID, value: uid);
     print('clientId: $uid');
   }
 
-  Future<void> handleLinkParents() async{
+  Future<void> handleLinkParents() async {
     final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) => QRScannerScreen(),
+        builder: (_) => const QRScannerScreen(mode: QRScannerMode.linkParent),
       ),
     );
     if (result != null) {
       print('Scanned data: $result');
-      if(result == 'Invalid QR for app') {
-        showFailedDialog(context: context, message: 'هذا الرمز غير صالح مع التطبيق');
-      } else if(result == 'Invalid QR format') {
+      if (result == 'Invalid QR for app') {
+        showFailedDialog(
+            context: context, message: 'هذا الرمز غير صالح مع التطبيق');
+      } else if (result == 'Invalid QR format') {
         showFailedDialog(context: context, message: 'الرمز غير صالح');
-      } else if(result == 'No QR detected') {
+      } else if (result == 'No QR detected') {
         showFailedDialog(context: context, message: 'لم يتم مسح أي رمز');
-      } else if(result == clientId.value) {
-        showFailedDialog(context: context, message: 'لا يمكن ربط الحساب بنفسه');
       } else {
-        // Link the children to the other parent's account
-        FirebaseHandler.instance.getUser(result)
-            .then((otherParent) {
-          if (otherParent != null) {
-            int currentParent = SharedManager.getData(key: SharedManager.PARENT_TYPE) ?? 0;
-            if(otherParent.parentType == currentParent) {
-              showFailedDialog(context: context, message: 'لا يمكن ربط الأطفال بحساب من نفس النوع (أب/أم)');
-              return;
-            }
-            if(currentParent == 1){
-              Set<String>? pairedChild = _hiveStorage.getAll()?.where((child) => child.otherParentId != null)
-                  .map((child) => child.otherParentId!).toSet();
-              if(pairedChild?.firstOrNull != otherParent.uid){
-                showFailedDialog(context: context, message: 'غير مسموح للأم بالارتباط بأكثر من أب');
+        if (result == clientId.value) {
+          showFailedDialog(
+              context: context, message: 'لا يمكن ربط الحساب بنفسه');
+        } else {
+          // Link the children to the other parent's account
+          FirebaseHandler.instance.getUser(result).then((otherParent) {
+            if (otherParent != null) {
+              int currentParent =
+                  SharedManager.getData(key: SharedManager.PARENT_TYPE) ?? 0;
+              if (otherParent.parentType == currentParent) {
+                showFailedDialog(
+                    context: context,
+                    message: 'لا يمكن ربط الأطفال بحساب من نفس النوع (أب/أم)');
                 return;
               }
+              if (currentParent == 1) {
+                Set<String>? pairedChild = _hiveStorage
+                    .getAll()
+                    ?.where((child) => child.otherParentId != null)
+                    .map((child) => child.otherParentId!)
+                    .toSet();
+                if (pairedChild?.firstOrNull != otherParent.uid) {
+                  showFailedDialog(
+                      context: context,
+                      message: 'غير مسموح للأم بالارتباط بأكثر من أب');
+                  return;
+                }
+              }
+              // create alert to confirm linking the children to the other parent's account
+              showSelectChildrenAlert(
+                  context: context,
+                  yourChildren: _hiveStorage
+                          .getAll()
+                          ?.where((child) => child.otherParentId == null)
+                          .toList() ??
+                      [],
+                  otherChildren: otherParent.children
+                      .where((child) =>
+                          child.otherParentId == null &&
+                          (_hiveStorage
+                                  .getAll()
+                                  ?.where(
+                                      (child) => child.otherParentId != null)
+                                  .every((localChild) =>
+                                      localChild.name != child.name) ??
+                              true))
+                      .toList(),
+                  otherParentId: result,
+                  adScreen: InterstitialAdScreen(),
+                  onDismiss: () => showSuccessDialog(
+                      context: context,
+                      message:
+                          'تم ربط الأطفال بحساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}',
+                      onDismiss: () => linkNotifier.value = (
+                            _hiveStorage.getAll()?.any(
+                                    (child) => child.otherParentId != null) ??
+                                false,
+                            _hiveStorage.getAll()?.any(
+                                    (child) => child.otherParentId == null) ??
+                                false
+                          )));
+            } else {
+              showFailedDialog(
+                  context: context,
+                  message: 'لم يتم العثور على بيانات الحساب الآخر');
             }
-            // create alert to confirm linking the children to the other parent's account
-            showSelectChildrenAlert(
-                context: context,
-                yourChildren: _hiveStorage.getAll()?.where((child) => child.otherParentId == null).toList() ?? [],
-                otherChildren: otherParent.children.where((child) => child.otherParentId == null
-                    && (_hiveStorage.getAll()?.where((child) => child.otherParentId != null)
-                        .every((localChild) => localChild.name != child.name) ?? true)).toList(),
-                otherParentId: result,
-                adScreen: InterstitialAdScreen(),
-                onDismiss: () =>
-                    showSuccessDialog(
-                        context: context,
-                        message: 'تم ربط الأطفال بحساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}',
-                        onDismiss: () => linkNotifier.value = (
-                        _hiveStorage.getAll()?.any((child) => child.otherParentId != null) ?? false,
-                        _hiveStorage.getAll()?.any((child) => child.otherParentId == null) ?? false
-                        )
-                    )
-            );
-          } else {
-            showFailedDialog(context: context, message: 'لم يتم العثور على بيانات الحساب الآخر');
-          }
-        }).catchError((e) => print('Error fetching data from Firebase: $e'));
+          }).catchError((e) => print('Error fetching data from Firebase: $e'));
+        }
       }
+    }
+  }
+
+  Future<void> handleChildSettingSync() async {
+    final result = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            const QRScannerScreen(mode: QRScannerMode.childSettingSync),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    if (result == 'Invalid QR for app' ||
+        result == 'Invalid QR format' ||
+        result == 'No QR detected' ||
+        result == 'Invalid QR for current action') {
+      showFailedDialog(
+          context: context, message: 'الرمز غير مخصص لمزامنة تغييرات الطفل');
+      return;
+    }
+
+    try {
+      final scannedData = jsonDecode(result);
+      final operation = SettingSyncOperation.fromJson(
+        Map<String, dynamic>.from(scannedData['data'] as Map),
+      );
+      final currentUid =
+          SharedManager.getData(key: SharedManager.USER_ID) as String? ?? '';
+
+      if (currentUid != operation.linkedUid) {
+        showFailedDialog(
+            context: context, message: 'هذا الرمز مخصص للحساب المرتبط الآخر');
+        return;
+      }
+
+      final applied =
+          await FirebaseHandler.instance.applyChildSettingOperation(operation);
+      if (!applied) {
+        showFailedDialog(
+            context: context, message: 'تعذر تطبيق التغيير على السحابة');
+        return;
+      }
+
+      final sourceUser =
+          await FirebaseHandler.instance.getUser(operation.sourceUid);
+      if (sourceUser != null) {
+        final child = sourceUser.children
+            .where((item) => item.name == operation.childName)
+            .firstOrNull;
+        if (child != null) {
+          await _hiveStorage.put(child.name, child);
+        }
+      }
+
+      showSuccessDialog(
+        context: context,
+        message: 'تم التغيير بنجاح',
+        onDismiss: () {},
+      );
+    } catch (_) {
+      showFailedDialog(
+          context: context, message: 'الرمز غير صالح لمزامنة تغييرات الطفل');
     }
   }
 
   void handleUnlinkParents() {
     // Unlink all children from the other parent's account
     showUnlinkChildrenAlert(
-      context: context,
-      children: _hiveStorage.getAll()?.where((child) => child.otherParentId != null).toList() ?? [],
-      adScreen: interstitialAdScreen,
-      onDismiss: () => showSuccessDialog(
-          context: context,
-          message: 'تم فك ربط الأطفال من حساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}',
-          onDismiss: () => linkNotifier.value = (
-          _hiveStorage.getAll()?.any((child) => child.otherParentId != null) ?? false,
-          _hiveStorage.getAll()?.any((child) => child.otherParentId == null) ?? false
-        )
-      )
-    );
+        context: context,
+        children: _hiveStorage
+                .getAll()
+                ?.where((child) => child.otherParentId != null)
+                .toList() ??
+            [],
+        adScreen: interstitialAdScreen,
+        onDismiss: () => showSuccessDialog(
+            context: context,
+            message:
+                'تم فك ربط الأطفال من حساب ${SharedManager.getData(key: SharedManager.PARENT_TYPE) == 1 ? "الأب" : "الأم"}',
+            onDismiss: () => linkNotifier.value = (
+                  _hiveStorage
+                          .getAll()
+                          ?.any((child) => child.otherParentId != null) ??
+                      false,
+                  _hiveStorage
+                          .getAll()
+                          ?.any((child) => child.otherParentId == null) ??
+                      false
+                )));
   }
 }

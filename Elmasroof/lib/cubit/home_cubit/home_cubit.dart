@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:elmasroof/models/child_expenses_changing_model.dart';
 import 'package:elmasroof/models/child_model.dart';
 import 'package:elmasroof/shared/constants/const_asset_images.dart';
@@ -139,7 +141,7 @@ class HomeCubit extends Cubit<HomeStates> {
      emit(RemoveChildState());
    }
 
-   void getAllDataFromFirebase(String uid){
+   void getAllDataFromFirebase(String uid, VoidCallback onSuccess){
     hiveStorage.removeAll()
       .then((value) {
         selectedIndex = 0;
@@ -149,6 +151,8 @@ class HomeCubit extends Cubit<HomeStates> {
           if (userModel != null) {
             userModel.children.forEach((child) => hiveStorage.put(child.name, child));
             childrenNames.addAll(hiveStorage.getKeys());
+            onSuccess();
+            //TODO:: handle daily increment
             emit(OnSuccessGetDateFromFirebaseState());
           } else {
             emit(OnErrorState('لم يتم العثور على بيانات سابقة'));

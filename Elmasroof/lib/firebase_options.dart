@@ -42,18 +42,18 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyD9HLw50B2lNDXrVGfXNy5_z3K243T0Dn8',
-    appId: '1:50319752694:web:411372af70fa7070121bd7',
+    appId: '1:50319752694:web:dbdd3b01286c7c15121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     authDomain: 'elmasroof-5c89a.firebaseapp.com',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
     storageBucket: 'elmasroof-5c89a.firebasestorage.app',
-    measurementId: 'G-RRBDN8Y9SD',
+    measurementId: 'G-244WNSWXWP',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDEO_SjoxOsUjGasUp5O2oRGXxyTR5HEgU',
-    appId: '1:50319752694:android:a6b7a1c249cabaf8121bd7',
+    appId: '1:50319752694:android:208ea4cd476d3d63121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
@@ -61,35 +61,36 @@ class DefaultFirebaseOptions {
   );
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCwJ7VB3AfWZ5yaXatNTJBGAXAjx7Pt4Qc',
-    appId: '1:50319752694:ios:3db08027469323c1121bd7',
+    appId: '1:50319752694:ios:b654fc10e70f23cf121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
     storageBucket: 'elmasroof-5c89a.firebasestorage.app',
     androidClientId: '50319752694-d5tamadgqvc7lfrsu1qmbogme4b2bg2e.apps.googleusercontent.com',
-    iosClientId: '50319752694-j6j61b4qessls7vbf1njtct4etqa88u9.apps.googleusercontent.com',
-    iosBundleId: 'com.helloworld.elmasroof.elmasroof',
+    iosClientId: '50319752694-qc103ijki4spbp3q9tcm8gefnp21urkh.apps.googleusercontent.com',
+    iosBundleId: 'com.fallincode.elmasroof',
   );
+
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyCwJ7VB3AfWZ5yaXatNTJBGAXAjx7Pt4Qc',
-    appId: '1:50319752694:ios:3db08027469323c1121bd7',
+    appId: '1:50319752694:ios:b654fc10e70f23cf121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
     storageBucket: 'elmasroof-5c89a.firebasestorage.app',
     androidClientId: '50319752694-d5tamadgqvc7lfrsu1qmbogme4b2bg2e.apps.googleusercontent.com',
-    iosClientId: '50319752694-j6j61b4qessls7vbf1njtct4etqa88u9.apps.googleusercontent.com',
-    iosBundleId: 'com.helloworld.elmasroof.elmasroof',
+    iosClientId: '50319752694-qc103ijki4spbp3q9tcm8gefnp21urkh.apps.googleusercontent.com',
+    iosBundleId: 'com.fallincode.elmasroof',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
     apiKey: 'AIzaSyD9HLw50B2lNDXrVGfXNy5_z3K243T0Dn8',
-    appId: '1:50319752694:web:c414e81ceca743d3121bd7',
+    appId: '1:50319752694:web:2440050e3b37b3f0121bd7',
     messagingSenderId: '50319752694',
     projectId: 'elmasroof-5c89a',
     authDomain: 'elmasroof-5c89a.firebaseapp.com',
     databaseURL: 'https://elmasroof-5c89a-default-rtdb.firebaseio.com',
     storageBucket: 'elmasroof-5c89a.firebasestorage.app',
-    measurementId: 'G-RE5NC8WNLC',
+    measurementId: 'G-D1MZCRZRC1',
   );
 }
