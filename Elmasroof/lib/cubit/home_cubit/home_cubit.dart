@@ -13,10 +13,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'home_states.dart';
 
 class HomeCubit extends Cubit<HomeStates> {
-
-  HomeCubit(this.hiveStorage) : super(HomeInitialState()){
+  HomeCubit(this.hiveStorage) : super(HomeInitialState()) {
     childrenNames.addAll(hiveStorage.getKeys());
-    FirebaseHandler.instance.listenToChildChanges(this, SharedManager.getData(key: SharedManager.USER_ID) ?? '');
+    FirebaseHandler.instance.listenToChildChanges(
+        this, SharedManager.getData(key: SharedManager.USER_ID) ?? '');
   }
 
   static HomeCubit get(context) => BlocProvider.of(context);
@@ -29,8 +29,8 @@ class HomeCubit extends Cubit<HomeStates> {
   Currency addChildCurrency = Currency.pound;
   SqfliteDB db = SqfliteDB();
 
-  void addChild(String name, ChildModel value){
-    if(hiveStorage.get(name) != null){
+  void addChild(String name, ChildModel value) {
+    if (hiveStorage.get(name) != null) {
       emit(OnErrorState('اسم الطفل موجود مسبقاً'));
       return;
     }
@@ -39,11 +39,12 @@ class HomeCubit extends Cubit<HomeStates> {
     selectedIndex = childrenNames.length - 1;
     stickerPath = ConstAssetImages.face1.path;
     addChildCurrency = Currency.pound;
-    FirebaseHandler.instance.addNewChild(SharedManager.getData(key: SharedManager.USER_ID) ?? '', value);
+    FirebaseHandler.instance.addNewChild(
+        SharedManager.getData(key: SharedManager.USER_ID) ?? '', value);
     emit(AddChildState(value));
   }
 
-  void changeChild(int index){
+  void changeChild(int index) {
     selectedIndex = index;
     emit(ChangeChildIndexState());
   }
@@ -52,31 +53,33 @@ class HomeCubit extends Cubit<HomeStates> {
     var child = hiveStorage.get(childrenNames[selectedIndex])!;
     child.expenses[currency] = (child.expenses[currency] ?? 0) + value;
     hiveStorage.put(childrenNames[selectedIndex], child);
-    FirebaseHandler.instance.updateChild(SharedManager.getData(key: SharedManager.USER_ID) ?? '', child);
-    emit(
-      AddToNameState(
-        await db.insertChildData(
+    FirebaseHandler.instance.updateChild(
+        SharedManager.getData(key: SharedManager.USER_ID) ?? '', child);
+    emit(AddToNameState(
+        await db
+            .insertChildData(
           ChildExpensesChangingModel(
             name: childrenNames[selectedIndex],
             expenses: (currency, value),
             total: (currency, child.expenses[currency] ?? 0),
           ),
           TransactionType.customTransaction,
-        ).then((trans){
+        )
+            .then((trans) {
           FirebaseHandler.instance.updateTransaction(
-              SharedManager.getData(key: SharedManager.USER_ID) ?? '', child.otherParentId, trans
-          );
+              SharedManager.getData(key: SharedManager.USER_ID) ?? '',
+              child.otherParentId,
+              trans);
           return trans;
         }),
-        child
-      )
-    );
+        child));
   }
 
-  void removeChild(){
+  void removeChild() {
     ChildModel child = hiveStorage.get(childrenNames[selectedIndex])!;
-    FirebaseHandler.instance.removeChild(SharedManager.getData(key: SharedManager.USER_ID) ?? '', child.name);
-    if(child.otherParentId != null){
+    FirebaseHandler.instance.removeChild(
+        SharedManager.getData(key: SharedManager.USER_ID) ?? '', child.name);
+    if (child.otherParentId != null) {
       FirebaseHandler.instance.removeChild(child.otherParentId!, child.name);
     }
     hiveStorage.remove(childrenNames[selectedIndex]);
@@ -94,7 +97,8 @@ class HomeCubit extends Cubit<HomeStates> {
     var child = hiveStorage.get(childrenNames[selectedIndex])!;
     child.stickerPath = ConstAssetImages.faces[index].path;
     hiveStorage.put(childrenNames[selectedIndex], child);
-    FirebaseHandler.instance.updateChild(SharedManager.getData(key: SharedManager.USER_ID) ?? '', child);
+    FirebaseHandler.instance.updateChild(
+        SharedManager.getData(key: SharedManager.USER_ID) ?? '', child);
     emit(ChangeChildStickerState());
   }
 
@@ -108,58 +112,63 @@ class HomeCubit extends Cubit<HomeStates> {
     emit(ChangeChildCurrencyState());
   }
 
-  void updateDescriptionOfTransaction(int id, String description){
+  void updateDescriptionOfTransaction(int id, String description) {
     db.updateDescription(id, description);
     emit(UpdateDescriptionState());
   }
 
-  void updateChildrenList(List<ChildModel> selectedChildrenList, String otherParentId) {
+  void updateChildrenList(
+      List<ChildModel> selectedChildrenList, String otherParentId) {
     selectedChildrenList.forEach((child) {
       child.otherParentId = otherParentId;
       hiveStorage.put(child.name, child);
     });
 
-    FirebaseHandler.instance.linkParents(SharedManager.getData(key: SharedManager.USER_ID) ?? '', otherParentId, selectedChildrenList);
+    FirebaseHandler.instance.linkParents(
+        SharedManager.getData(key: SharedManager.USER_ID) ?? '',
+        otherParentId,
+        selectedChildrenList);
 
     emit(UpdateChildrenListState());
   }
 
-  void updateChildFromFirebase(ChildModel child) {
-    hiveStorage.put(child.name, child);
+  Future<void> updateChildFromFirebase(ChildModel child) async {
+    await hiveStorage.put(child.name, child);
+    await hiveStorage.putOnline(child.name, child);
     childrenNames.clear();
     childrenNames.addAll(hiveStorage.getKeys());
     emit(ChangeChildState());
   }
 
-   void removeChildFromFirebase(String childName) {
-     hiveStorage.remove(childName);
-     db.removeChild(childName);
-     childrenNames.remove(childName);
-     if (selectedIndex >= childrenNames.length && selectedIndex > 0) {
-       selectedIndex--;
-     }
-     emit(RemoveChildState());
-   }
-
-   void getAllDataFromFirebase(String uid, VoidCallback onSuccess){
-    hiveStorage.removeAll()
-      .then((value) {
-        selectedIndex = 0;
-        childrenNames.clear();
-        FirebaseHandler.instance.getUser(uid)
-            .then((userModel) {
-          if (userModel != null) {
-            userModel.children.forEach((child) => hiveStorage.put(child.name, child));
-            childrenNames.addAll(hiveStorage.getKeys());
-            onSuccess();
-            //TODO:: handle daily increment
-            emit(OnSuccessGetDateFromFirebaseState());
-          } else {
-            emit(OnErrorState('لم يتم العثور على بيانات سابقة'));
-          }
-        }).catchError((e) => emit(OnErrorState('تعذر استرداد البيانات')));
-    }).catchError((e) => emit(OnErrorState('تعذر تغيير البيانات الحالية')));
-
+  Future<void> removeChildFromFirebase(String childName) async {
+    hiveStorage.remove(childName);
+    await hiveStorage.removeOnline(childName);
+    await db.removeChild(childName);
+    childrenNames.remove(childName);
+    if (selectedIndex >= childrenNames.length && selectedIndex > 0) {
+      selectedIndex--;
+    }
+    emit(RemoveChildState());
   }
 
+  void getAllDataFromFirebase(String uid, VoidCallback onSuccess) {
+    hiveStorage.removeAll().then((value) {
+      selectedIndex = 0;
+      childrenNames.clear();
+      FirebaseHandler.instance.getUser(uid).then((userModel) {
+        if (userModel != null) {
+          userModel.children.forEach((child) {
+            hiveStorage.put(child.name, child);
+            hiveStorage.putOnline(child.name, child);
+          });
+          childrenNames.addAll(hiveStorage.getKeys());
+          onSuccess();
+          //TODO:: handle daily increment
+          emit(OnSuccessGetDateFromFirebaseState());
+        } else {
+          emit(OnErrorState('لم يتم العثور على بيانات سابقة'));
+        }
+      }).catchError((e) => emit(OnErrorState('تعذر استرداد البيانات')));
+    }).catchError((e) => emit(OnErrorState('تعذر تغيير البيانات الحالية')));
+  }
 }

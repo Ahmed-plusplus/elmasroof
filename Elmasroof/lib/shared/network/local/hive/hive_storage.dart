@@ -5,7 +5,6 @@ import 'package:elmasroof/shared/enums/currency.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 class HiveStorage {
-
   static const ELMASROOF = 'Elmasroof';
   static const ELMASROOF_ONLINE = 'ElmasroofOnline';
 
@@ -24,9 +23,13 @@ class HiveStorage {
 
   List getKeys() => _box.toMap().keys.toList();
 
-  Future<void> put(dynamic key, ChildModel value) async => await _box.put(key, value);
+  Future<void> put(dynamic key, ChildModel value) async =>
+      await _box.put(key, value);
 
-  Future<void> putOnline(dynamic key, ChildModel value) async => await _onlineBox.put(key, value);
+  Future<void> putOnline(dynamic key, ChildModel value) async =>
+      await _onlineBox.put(key, value);
+
+  Future<void> removeOnline(dynamic key) async => await _onlineBox.delete(key);
 
   ChildModel? get(dynamic key) => _box.get(key);
 
@@ -41,5 +44,4 @@ class HiveStorage {
   Future<void> removeAll() async => await _box.clear();
 
   Future<void> removeAllOnline() async => await _onlineBox.clear();
-
 }

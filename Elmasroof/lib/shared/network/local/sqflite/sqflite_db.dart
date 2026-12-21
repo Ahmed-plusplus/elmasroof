@@ -11,27 +11,28 @@ class SqfliteDB {
   static const int _incrementRewardWindowDays = 30;
 
   static Future<Database> createDB() async => _database = await openDatabase(
-      join(await getDatabasesPath(), _DATABAS_NAME),
-      version: 4,
-      onCreate: (database, version) async {
-        try {
-          await database.execute(_createOperationTable());
-        } catch (e) {
-          print(e.toString());
-        }
-      },
-      onOpen: (database) {},
-      onUpgrade: (database, oldVersion, newVersion) async {
-        try {
-          if(oldVersion <= 3){
-              await database.execute('DROP TABLE IF EXISTS ${TransactionConstants.TRANSACTION_TABLE}');
-              await database.execute(_createOperationTable());
+        join(await getDatabasesPath(), _DATABAS_NAME),
+        version: 4,
+        onCreate: (database, version) async {
+          try {
+            await database.execute(_createOperationTable());
+          } catch (e) {
+            print(e.toString());
           }
-        } catch (e) {
-          print(e.toString());
-        }
-      },
-    );
+        },
+        onOpen: (database) {},
+        onUpgrade: (database, oldVersion, newVersion) async {
+          try {
+            if (oldVersion <= 3) {
+              await database.execute(
+                  'DROP TABLE IF EXISTS ${TransactionConstants.TRANSACTION_TABLE}');
+              await database.execute(_createOperationTable());
+            }
+          } catch (e) {
+            print(e.toString());
+          }
+        },
+      );
 
   static String _createOperationTable() {
     return 'CREATE TABLE ${TransactionConstants.TRANSACTION_TABLE} ('
@@ -46,7 +47,8 @@ class SqfliteDB {
         ')';
   }
 
-  Future<List<Map<String, dynamic>>> getData(String query, List<Object?> args) async {
+  Future<List<Map<String, dynamic>>> getData(
+      String query, List<Object?> args) async {
     return await _database.rawQuery(query, args);
   }
 
@@ -62,7 +64,8 @@ class SqfliteDB {
       return null;
     }
 
-    final recentDates = dateMilliseconds.take(_incrementRewardWindowDays).toList();
+    final recentDates =
+        dateMilliseconds.take(_incrementRewardWindowDays).toList();
     final millisecondsPerDay = const Duration(days: 1).inMilliseconds;
     for (var index = 1; index < recentDates.length; index++) {
       if (recentDates[index - 1] - recentDates[index] != millisecondsPerDay) {
@@ -116,7 +119,8 @@ class SqfliteDB {
     );
   }
 
-  Future<ChildExpensesChangingModel> insertChildData(ChildExpensesChangingModel child, TransactionType type) async {
+  Future<ChildExpensesChangingModel> insertChildData(
+      ChildExpensesChangingModel child, TransactionType type) async {
     child.id = await _database.transaction((txn) {
       return txn
           .rawInsert('INSERT INTO ${TransactionConstants.TRANSACTION_TABLE} ('
@@ -140,20 +144,74 @@ class SqfliteDB {
     return child;
   }
 
-  Future<List<ChildExpensesChangingModel>> getChildTransactions(String name) async {
+  Future<bool> insertDailyTransactionIfMissing(
+    ChildExpensesChangingModel child,
+  ) async {
+    final date = DateTime(
+      child.dateTime!.year,
+      child.dateTime!.month,
+      child.dateTime!.day,
+    );
+    return _database.transaction((txn) async {
+      final existing = await txn.query(
+        TransactionConstants.TRANSACTION_TABLE,
+        where: '${TransactionConstants.NAME_ATTR} = ? AND '
+            '${TransactionConstants.CURRENCY_ATTR} = ? AND '
+            '${TransactionConstants.DATE_ATTR} = ? AND '
+            '${TransactionConstants.TYPE_ATTR} = ?',
+        whereArgs: [
+          child.name,
+          child.expenses.$1.name,
+          date.millisecondsSinceEpoch,
+          TransactionType.dailyTransaction.index,
+        ],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        return false;
+      }
+
+      await txn.insert(TransactionConstants.TRANSACTION_TABLE, {
+        TransactionConstants.NAME_ATTR: child.name,
+        TransactionConstants.CURRENCY_ATTR: child.expenses.$1.name,
+        TransactionConstants.AMOUNT_ATTR: child.expenses.$2,
+        TransactionConstants.DATE_ATTR: date.millisecondsSinceEpoch,
+        TransactionConstants.DESCRIPTION_ATTR: child.description,
+        TransactionConstants.TOTAL_AMOUNT_ATTR: child.total.$2,
+        TransactionConstants.TYPE_ATTR: TransactionType.dailyTransaction.index,
+      });
+      return true;
+    });
+  }
+
+  Future<List<ChildExpensesChangingModel>> getChildTransactions(
+      String name) async {
     List<Map<String, dynamic>> list = await getData(
-        'SELECT * FROM "${TransactionConstants.TRANSACTION_TABLE}" WHERE ${TransactionConstants.NAME_ATTR} = ?',
-        [name],
+      'SELECT * FROM "${TransactionConstants.TRANSACTION_TABLE}" WHERE ${TransactionConstants.NAME_ATTR} = ?',
+      [name],
     );
     return list.reversed
         .map(
           (map) => ChildExpensesChangingModel(
             id: map[TransactionConstants.ID_ATTR],
             name: map[TransactionConstants.NAME_ATTR],
-            expenses: (Currency.values.where((currency) => currency.name == map[TransactionConstants.CURRENCY_ATTR]).first, map[TransactionConstants.AMOUNT_ATTR]),
-            dateTime: DateTime.fromMillisecondsSinceEpoch(map[TransactionConstants.DATE_ATTR]),
+            expenses: (
+              Currency.values
+                  .where((currency) =>
+                      currency.name == map[TransactionConstants.CURRENCY_ATTR])
+                  .first,
+              map[TransactionConstants.AMOUNT_ATTR]
+            ),
+            dateTime: DateTime.fromMillisecondsSinceEpoch(
+                map[TransactionConstants.DATE_ATTR]),
             description: map[TransactionConstants.DESCRIPTION_ATTR],
-            total: (Currency.values.where((currency) => currency.name == map[TransactionConstants.CURRENCY_ATTR]).first, map[TransactionConstants.TOTAL_AMOUNT_ATTR]),
+            total: (
+              Currency.values
+                  .where((currency) =>
+                      currency.name == map[TransactionConstants.CURRENCY_ATTR])
+                  .first,
+              map[TransactionConstants.TOTAL_AMOUNT_ATTR]
+            ),
           ),
         )
         .toList();
@@ -167,15 +225,14 @@ class SqfliteDB {
     bool increaseOnly,
   ) async {
     var result = await getData(
-      'SELECT SUM(${TransactionConstants.AMOUNT_ATTR}) FROM "${TransactionConstants.TRANSACTION_TABLE}" WHERE '
+        'SELECT SUM(${TransactionConstants.AMOUNT_ATTR}) FROM "${TransactionConstants.TRANSACTION_TABLE}" WHERE '
         'CAST(strftime(\'%s\', strftime(\'%Y-%m-%d\', ${TransactionConstants.DATE_ATTR} / 1000, \'unixepoch\', \'localtime\')) AS INTEGER) * 1000 >= ? AND '
         'CAST(strftime(\'%s\', strftime(\'%Y-%m-%d\', ${TransactionConstants.DATE_ATTR} / 1000, \'unixepoch\', \'localtime\')) AS INTEGER) * 1000 < ? AND '
         '${TransactionConstants.CURRENCY_ATTR} == ? AND '
         '${TransactionConstants.NAME_ATTR} == ? AND '
         '${(increaseOnly) ? '${TransactionConstants.AMOUNT_ATTR} > 0 AND ' : ''}'
         '${TransactionConstants.TYPE_ATTR} == ${TransactionType.customTransaction.index}',
-      [fromDateMilliseconds, toExclusiveDateMilliseconds, curr.name, name]
-    );
+        [fromDateMilliseconds, toExclusiveDateMilliseconds, curr.name, name]);
     return result[0]['SUM(${TransactionConstants.AMOUNT_ATTR})'] ?? 0.0;
   }
 

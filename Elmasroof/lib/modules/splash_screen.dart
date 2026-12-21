@@ -7,7 +7,6 @@ import 'package:elmasroof/shared/biometric_availability.dart';
 import 'package:elmasroof/shared/components/value_listenable.dart';
 import 'package:elmasroof/shared/enums/currency.dart';
 import 'package:elmasroof/shared/enums/reward.dart';
-import 'package:elmasroof/shared/enums/transaction_type.dart';
 import 'package:elmasroof/shared/extensions/date_time_extension.dart';
 import 'package:elmasroof/shared/network/local/hive/hive_storage.dart';
 import 'package:elmasroof/shared/network/local/shared_preferences/shared_manager.dart';
@@ -25,7 +24,6 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-
   BiometricAvailability availability = BiometricAvailability.instance;
 
   @override
@@ -55,10 +53,20 @@ class _SplashScreenState extends State<SplashScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Lottie.asset('assets/jsons/fake_3d_vector_coin.json'),
-          const SizedBox(height: 20,),
-          const Text('Elmasroof', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),),
-          const SizedBox(height: 10,),
-          const Text('Manage your children\'s expenses', style: TextStyle(fontSize: 20, color: Colors.grey),)
+          const SizedBox(
+            height: 20,
+          ),
+          const Text(
+            'Elmasroof',
+            style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(
+            height: 10,
+          ),
+          const Text(
+            'Manage your children\'s expenses',
+            style: TextStyle(fontSize: 20, color: Colors.grey),
+          )
         ],
       ),
     );
@@ -73,65 +81,93 @@ class _SplashScreenState extends State<SplashScreen> {
     ));
   }
 
-  Future<void> _handleIncrementalExpenses() async{
+  Future<void> _handleIncrementalExpenses() async {
     var currentDate = DateTime.now().dateOnly();
-    var lastDateAsString = SharedManager.getData(key: SharedManager.LAST_DATE) as String?;
-    var user = await FirebaseHandler.instance.getUser(SharedManager.getData(key: SharedManager.USER_ID) ?? '');
-    if(lastDateAsString == null) {
+    var lastDateAsString =
+        SharedManager.getData(key: SharedManager.LAST_DATE) as String?;
+    final uid = SharedManager.getData(key: SharedManager.USER_ID) ?? '';
+    try {
+      if (uid.isNotEmpty &&
+          !await FirebaseHandler.instance.synchronizeChildren(uid)) {
+        print('Unable to synchronize child data before daily increments');
+      }
+    } catch (e) {
+      print('Unable to synchronize child data before daily increments: $e');
+    }
+    if (lastDateAsString == null) {
       lastDateAsString = currentDate.toIso8601String();
-      SharedManager.putData(
+      await SharedManager.putData(
           key: SharedManager.LAST_DATE, value: lastDateAsString);
     }
     var lastDate = DateTime.parse(lastDateAsString);
-    var lastUpdate = user?.lastUpdate;
-    if(lastUpdate != null && lastDate.isBefore(lastUpdate)) {
-      lastDate = lastUpdate;
-      var storage = HiveStorage();
-      storage.removeAll().then((_) => user?.children.forEach((child) => storage.put(child.name, child)));
-    }
-    if(!lastDate.isAtSameMomentAs(currentDate)) {
+    if (lastDate.isBefore(currentDate)) {
       int numberOfDays = currentDate.difference(lastDate).inDays;
-      await _increaseExpenses(today: currentDate,days: numberOfDays);
-      SharedManager.putData(
-          key: SharedManager.LAST_DATE, value: currentDate.toIso8601String());
+      try {
+        await _increaseExpenses(today: currentDate, days: numberOfDays);
+        await SharedManager.putData(
+            key: SharedManager.LAST_DATE, value: currentDate.toIso8601String());
+      } catch (e) {
+        print('Unable to process daily increments: $e');
+      }
     }
     var nextDate = currentDate.add(Duration(days: 1));
     var delay = nextDate.difference(DateTime.now());
     _startNewDay(delay);
   }
 
-  Future<void> _increaseExpenses({required DateTime today, int days = 1}) async {
+  Future<void> _increaseExpenses(
+      {required DateTime today, int days = 1}) async {
     HiveStorage hiveStorage = HiveStorage();
     SqfliteDB db = SqfliteDB();
+    final uid = SharedManager.getData(key: SharedManager.USER_ID) ?? '';
     var list = hiveStorage.getKeys();
-    for(var el in list){
+    for (var el in list) {
       var child = hiveStorage.get(el);
-      for(var curr in Currency.values) {
-        await _handleIncrement(child!, curr, days, today, db);
+      if (child == null) {
+        continue;
       }
-      if (child!.punishmentUntil != null &&
+      for (var curr in Currency.values) {
+        await _handleIncrement(child, curr, days, today, db);
+      }
+      if (child.punishmentUntil != null &&
           today.isAfter(child.punishmentUntil!)) {
-        child.punishmentUntil = null;
+        final punishment =
+            await FirebaseHandler.instance.clearExpiredPunishment(
+          uid,
+          child,
+          today,
+        );
+        if (punishment == null || !punishment.success) {
+          throw StateError(
+              'Unable to clear expired punishment for ${child.name}');
+        }
+        child.punishmentUntil = punishment.punishmentUntil;
       }
-      hiveStorage.put(el, child!);
-      FirebaseHandler.instance.updateChild(SharedManager.getData(key: SharedManager.USER_ID) ?? '', child);
+      await hiveStorage.put(el, child);
+      if (!await FirebaseHandler.instance.updateChildRewards(uid, child)) {
+        throw StateError('Unable to synchronize rewards for ${child.name}');
+      }
+    }
+    if (uid.isNotEmpty &&
+        !await FirebaseHandler.instance.synchronizeChildren(uid)) {
+      throw StateError('Unable to finalize child synchronization');
     }
     ListenOnValue.expensesNotifier.value++;
   }
 
   void _setReward1(ChildModel child, Currency curr, double trans) {
-    if(trans < 0){
+    if (trans < 0) {
       double percentage = (-trans) / (child.increment[curr]! * 30);
-      if(percentage >= 0.1){
+      if (percentage >= 0.1) {
         _setReward(child, Reward.goodBeginning);
       }
-      if(percentage >= 0.25){
+      if (percentage >= 0.25) {
         _setReward(child, Reward.strong);
       }
-      if(percentage >= (1.0/3)){
+      if (percentage >= (1.0 / 3)) {
         _setReward(child, Reward.star);
       }
-      if(percentage >= 0.5){
+      if (percentage >= 0.5) {
         _setReward(child, Reward.shiny);
       }
       //TODO:: if the increasing >= decreasing then give the best reward of saving
@@ -145,89 +181,122 @@ class _SplashScreenState extends State<SplashScreen> {
 
   void _setReward2(ChildModel child, Currency curr, double increaseTrans) {
     double percentage = increaseTrans / (child.increment[curr]! * 30);
-    if(percentage >= 0.5){
+    if (percentage >= 0.5) {
       _setReward(child, Reward.dreamer);
     }
-    if(percentage >= 0.8){
+    if (percentage >= 0.8) {
       _setReward(child, Reward.ambitious);
     }
-    if(percentage >= 1){
+    if (percentage >= 1) {
       _setReward(child, Reward.hero);
     }
-    if(percentage >= 2){
+    if (percentage >= 2) {
       _setReward(child, Reward.legend);
     }
   }
 
   void _setReward3(ChildModel child, Currency curr) {
-    if((child.expenses[curr] ?? 0) >= 100){
+    if ((child.expenses[curr] ?? 0) >= 100) {
       _setReward(child, Reward.bronze);
     }
-    if((child.expenses[curr] ?? 0) >= 1000){
+    if ((child.expenses[curr] ?? 0) >= 1000) {
       _setReward(child, Reward.silver);
     }
-    if((child.expenses[curr] ?? 0) >= 10000){
+    if ((child.expenses[curr] ?? 0) >= 10000) {
       _setReward(child, Reward.golden);
     }
-    if((child.expenses[curr] ?? 0) >= 100000){
+    if ((child.expenses[curr] ?? 0) >= 100000) {
       _setReward(child, Reward.diamond);
     }
-    if((child.expenses[curr] ?? 0) >= 1000000){
+    if ((child.expenses[curr] ?? 0) >= 1000000) {
       _setReward(child, Reward.master);
     }
   }
 
-  void _setReward(ChildModel child, Reward reward){
-    if(child.rewards[reward] == null){
+  void _setReward(ChildModel child, Reward reward) {
+    if (child.rewards[reward] == null) {
       child.rewards[reward] = RewardDataModel(
-          SharedManager.getData(key: SharedManager.getRewardId(reward)) ?? 0.0, true, false);
+          SharedManager.getData(key: SharedManager.getRewardId(reward)) ?? 0.0,
+          true,
+          false);
     } else {
       child.rewards[reward]!.isTaken = true;
     }
   }
 
-  Future<void> _storeIncrements(SqfliteDB db, ChildModel child, Currency curr, DateTime today, int days) async{
-    for (int i = days - 1; i >= 0; i--) {
-      await db.insertChildData(
-        ChildExpensesChangingModel(
-            name: child.name,
-            expenses: (curr, child.increment[curr]!),
-            total: (curr, child.expenses[curr]! - (child.increment[curr]! * i)),
-            dateTime: today.subtract(Duration(days: i)),
-            description: 'زيادة يومية'
-        ),
-        TransactionType.dailyTransaction
-      );
-    }
+  Future<void> _storeIncrement(
+    SqfliteDB db,
+    ChildModel child,
+    Currency currency,
+    DateTime day,
+    double amount,
+    double total,
+  ) async {
+    await db.insertDailyTransactionIfMissing(
+      ChildExpensesChangingModel(
+        name: child.name,
+        expenses: (currency, amount),
+        total: (currency, total),
+        dateTime: day,
+        description: 'زيادة يومية',
+      ),
+    );
   }
 
   void _startNewDay(Duration delay) {
-    Future.delayed(delay, () async{
-      await _increaseExpenses(today: DateTime.now().dateOnly());
+    Future.delayed(delay, () async {
+      final today = DateTime.now().dateOnly();
+      final lastDate = DateTime.tryParse(
+        SharedManager.getData(key: SharedManager.LAST_DATE) as String? ?? '',
+      );
+      if (lastDate != null && lastDate.isBefore(today)) {
+        final days = today.difference(lastDate).inDays;
+        try {
+          await _increaseExpenses(today: today, days: days);
+          await SharedManager.putData(
+            key: SharedManager.LAST_DATE,
+            value: today.toIso8601String(),
+          );
+        } catch (e) {
+          print('Unable to process daily increments: $e');
+        }
+      }
       _startNewDay(Duration(days: 1));
     });
   }
 
-  Future<void> _handleIncrement(ChildModel child, Currency curr, int days, DateTime today, SqfliteDB db) async {
-    child.expenses[curr] = (child.expenses[curr] ?? 0) + (child.increment[curr] ?? 0) * days;
-    if(child.punishmentUntil != null){
-      /// if(today <= punishUntil) decrease for all days
-      if(today.compareTo(child.punishmentUntil!) < 1){
-        child.expenses[curr] = (child.expenses[curr] ?? 0) - (child.increment[curr] ?? 0) * days;
-        /// else if(today - days < punishUntil) decrease (punishUntil - today + days) days
-      } else {
-        child.expenses[curr] = (child.expenses[curr] ?? 0)
-            - (child.increment[curr] ?? 0) * (child.punishmentUntil!.difference(today).inDays + days); // subtract from punish days
-        if((child.increment[curr] ?? 0) > 0) {
-          await _storeIncrements(db, child, curr, today, today.difference(child.punishmentUntil!).inDays); // number of days after punish
-        }
+  Future<void> _handleIncrement(ChildModel child, Currency curr, int days,
+      DateTime today, SqfliteDB db) async {
+    final uid = SharedManager.getData(key: SharedManager.USER_ID) ?? '';
+    final firstDay = today.subtract(Duration(days: days - 1));
+    for (var offset = 0; offset < days; offset++) {
+      final day = firstDay.add(Duration(days: offset));
+      final result = await FirebaseHandler.instance.applyDailyIncrementOnce(
+        uid,
+        child,
+        curr.id,
+        day,
+      );
+      if (result == null) {
+        throw StateError('Unable to apply daily increment for ${child.name}');
       }
-    } else {
-      if((child.increment[curr] ?? 0) > 0) {
-        await _storeIncrements(db, child, curr, today, days);
+
+      child.expenses[curr] = result.expenses;
+      child.punishmentUntil = result.punishmentUntil;
+      if (result.incremented) {
+        await _storeIncrement(
+          db,
+          child,
+          curr,
+          day,
+          result.amount,
+          result.total,
+        );
       }
     }
-    if((child.increment[curr] ?? 0) > 0 && child.punishmentUntil == null) {
+    if ((child.increment[curr] ?? 0) > 0 &&
+        (child.punishmentUntil == null ||
+            today.isAfter(child.punishmentUntil!))) {
       final rewardWindow = await db.getDailyIncrementRewardWindow(
         child.name,
         curr,
@@ -254,5 +323,4 @@ class _SplashScreenState extends State<SplashScreen> {
     }
     _setReward3(child, curr);
   }
-
 }
