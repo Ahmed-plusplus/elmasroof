@@ -9,6 +9,13 @@ class SqfliteDB {
   static late Database _database;
   static const String _DATABAS_NAME = 'Elmasroof.db';
   static const int _incrementRewardWindowDays = 30;
+  static const int childTransactionPageSize = 50;
+
+  final Database? _databaseOverride;
+
+  SqfliteDB({Database? database}) : _databaseOverride = database;
+
+  Database get _activeDatabase => _databaseOverride ?? _database;
 
   static Future<Database> createDB() async => _database = await openDatabase(
         join(await getDatabasesPath(), _DATABAS_NAME),
@@ -190,32 +197,73 @@ class SqfliteDB {
       'SELECT * FROM "${TransactionConstants.TRANSACTION_TABLE}" WHERE ${TransactionConstants.NAME_ATTR} = ?',
       [name],
     );
-    return list.reversed
-        .map(
-          (map) => ChildExpensesChangingModel(
-            id: map[TransactionConstants.ID_ATTR],
-            name: map[TransactionConstants.NAME_ATTR],
-            expenses: (
-              Currency.values
-                  .where((currency) =>
-                      currency.name == map[TransactionConstants.CURRENCY_ATTR])
-                  .first,
-              map[TransactionConstants.AMOUNT_ATTR]
-            ),
-            dateTime: DateTime.fromMillisecondsSinceEpoch(
-                map[TransactionConstants.DATE_ATTR]),
-            description: map[TransactionConstants.DESCRIPTION_ATTR],
-            total: (
-              Currency.values
-                  .where((currency) =>
-                      currency.name == map[TransactionConstants.CURRENCY_ATTR])
-                  .first,
-              map[TransactionConstants.TOTAL_AMOUNT_ATTR]
-            ),
-          ),
-        )
-        .toList();
+    return _mapTransactionRows(list.reversed);
   }
+
+  Future<List<ChildExpensesChangingModel>> getChildTransactionsPage(
+    String name, {
+    int? beforeDateMilliseconds,
+    int? beforeId,
+  }) async {
+    if ((beforeDateMilliseconds == null) != (beforeId == null)) {
+      throw ArgumentError('Both cursor values must be supplied together.');
+    }
+
+    final cursorClause = beforeDateMilliseconds == null
+        ? ''
+        : ' AND (${TransactionConstants.DATE_ATTR} < ? OR '
+            '(${TransactionConstants.DATE_ATTR} = ? AND '
+            '${TransactionConstants.ID_ATTR} < ?))';
+    final arguments = <Object?>[name];
+    if (beforeDateMilliseconds != null && beforeId != null) {
+      arguments.addAll([
+        beforeDateMilliseconds,
+        beforeDateMilliseconds,
+        beforeId,
+      ]);
+    }
+
+    final rows = await _activeDatabase.rawQuery(
+      'SELECT * FROM "${TransactionConstants.TRANSACTION_TABLE}" '
+      'WHERE ${TransactionConstants.NAME_ATTR} = ?$cursorClause '
+      'ORDER BY ${TransactionConstants.DATE_ATTR} DESC, '
+      '${TransactionConstants.ID_ATTR} DESC '
+      'LIMIT $childTransactionPageSize',
+      arguments,
+    );
+    return _mapTransactionRows(rows);
+  }
+
+  List<ChildExpensesChangingModel> _mapTransactionRows(
+    Iterable<Map<String, dynamic>> rows,
+  ) =>
+      rows
+          .map(
+            (map) => ChildExpensesChangingModel(
+              id: map[TransactionConstants.ID_ATTR],
+              name: map[TransactionConstants.NAME_ATTR],
+              expenses: (
+                Currency.values
+                    .where((currency) =>
+                        currency.name ==
+                        map[TransactionConstants.CURRENCY_ATTR])
+                    .first,
+                map[TransactionConstants.AMOUNT_ATTR]
+              ),
+              dateTime: DateTime.fromMillisecondsSinceEpoch(
+                  map[TransactionConstants.DATE_ATTR]),
+              description: map[TransactionConstants.DESCRIPTION_ATTR],
+              total: (
+                Currency.values
+                    .where((currency) =>
+                        currency.name ==
+                        map[TransactionConstants.CURRENCY_ATTR])
+                    .first,
+                map[TransactionConstants.TOTAL_AMOUNT_ATTR]
+              ),
+            ),
+          )
+          .toList();
 
   Future<double> getCustomTransactionValue(
     String name,
